@@ -2,6 +2,7 @@ package languages
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -24,6 +25,18 @@ func (p *Python) Compile(ctx context.Context, boxId int, submission *structs.Sub
 		log.Printf("Error writing code to file: %v", err)
 		return structs.Verdict{}, err
 	}
+
+	output, err := exec.CommandContext(ctx, "/usr/bin/python3", "-m", "py_compile", pyFilePath).CombinedOutput()
+	if err != nil {
+		log.Printf("Python syntax error: %v, output: %s", err, string(output))
+		return structs.Verdict{
+			Submission: submission,
+			Result:     "ce",
+			MaxTime:    nil,
+			MaxRSS:     nil,
+		}, errors.New("compilation error")
+	}
+
 	return structs.Verdict{}, nil
 }
 
@@ -96,9 +109,17 @@ func (p *Python) Run(ctx context.Context, boxId int, submission *structs.Submiss
 
 		switch submission.CheckerType {
 		case "float":
-			handler.CompareFloat(boxPath, judgePath, &maxTime, &maxRSS, &finalResult, submission.CheckerStrictSpace, submission.CheckerPrecision)
+			handler.CompareFloatWithTestlib(boxPath, judgePath, &maxTime, &maxRSS, &finalResult, submission.CheckerPrecision)
+		case "int":
+			handler.CompareWithTestlib(boxPath, judgePath, &maxTime, &maxRSS, &finalResult, "int_checker")
+		case "unordered":
+			handler.CompareWithTestlib(boxPath, judgePath, &maxTime, &maxRSS, &finalResult, "unordered_checker")
 		default:
-			handler.Compare(boxPath, judgePath, &maxTime, &maxRSS, &finalResult, submission.CheckerStrictSpace)
+			if submission.CheckerStrictSpace {
+				handler.CompareWithTestlib(boxPath, judgePath, &maxTime, &maxRSS, &finalResult, "strict_checker")
+			} else {
+				handler.CompareWithTestlib(boxPath, judgePath, &maxTime, &maxRSS, &finalResult, "default_checker")
+			}
 		}
 
 		if finalResult != "ac" {

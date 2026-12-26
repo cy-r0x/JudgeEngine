@@ -76,8 +76,11 @@ docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:3-management
 Clone the repository and compile the Go daemon:
 ```bash
 cd judgenot0/engine
+make -C checker_source
 go build ./...
 ```
+
+`make` builds the output checkers into `checker/`. The engine looks for that folder where it is started, or in `CHECKER_DIR` if it is set, and does not start without them. Run `make` again after every change in `checker_source/`.
 
 ## Configuration
 
