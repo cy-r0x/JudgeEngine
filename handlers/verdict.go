@@ -17,16 +17,16 @@ import (
 )
 
 type EngineData struct {
-	SubmissionId    int64    `json:"submission_id"`
-	Verdict         string   `json:"verdict"`
-	ExecutionTime   *float32 `json:"execution_time"`
-	ExecutionMemory *float32 `json:"execution_memory"`
+	SubmissionId    int64    `json:"submissionId"`
+	Status          string   `json:"verdict"`
+	ExecutionTime   *float32 `json:"executionTime"`
+	ExecutionMemory *float32 `json:"executionMemory"`
 	Timestamp       int64    `json:"timestamp"`
 }
 
 type EnginePayload struct {
 	Data        *EngineData `json:"payload"`
-	AccessToken string      `json:"access_token"`
+	AccessToken string      `json:"accessToken"`
 }
 
 var httpClient = &http.Client{
@@ -36,7 +36,7 @@ var httpClient = &http.Client{
 func GenerateToken(submissionId int64, verdict string, execTime, execMem *float32, secret string) (*EnginePayload, error) {
 	data := &EngineData{
 		SubmissionId:    submissionId,
-		Verdict:         verdict,
+		Status:          verdict,
 		ExecutionTime:   execTime,
 		ExecutionMemory: execMem,
 		Timestamp:       time.Now().Unix(),
@@ -58,6 +58,27 @@ func GenerateToken(submissionId int64, verdict string, execTime, execMem *float3
 	}, nil
 }
 
+func mapVerdict(result string) string {
+	switch result {
+	case "ac", "ACCEPTED":
+		return "ACCEPTED"
+	case "wa", "WRONG_ANSWER":
+		return "WRONG_ANSWER"
+	case "ce", "COMPILATION_ERROR":
+		return "COMPILATION_ERROR"
+	case "tle", "TIME_LIMIT_EXCEEDED":
+		return "TIME_LIMIT_EXCEEDED"
+	case "mle", "MEMORY_LIMIT_EXCEEDED":
+		return "MEMORY_LIMIT_EXCEEDED"
+	case "re", "RUNTIME_ERROR":
+		return "RUNTIME_ERROR"
+	case "ie", "INTERNAL_ERROR":
+		return "INTERNAL_ERROR"
+	default:
+		return result
+	}
+}
+
 func (h *Handler) ProduceVerdict(verdict *structs.Verdict, ackStatus *bool) {
 	if verdict == nil || verdict.Submission == nil {
 		log.Println("Error: verdict or submission is nil")
@@ -77,7 +98,7 @@ func (h *Handler) ProduceVerdict(verdict *structs.Verdict, ackStatus *bool) {
 
 	payload, err := GenerateToken(
 		*(verdict.Submission.SubmissionId),
-		verdict.Result,
+		mapVerdict(verdict.Result),
 		verdict.MaxTime,
 		verdict.MaxRSS,
 		h.Config.EngineKey,
@@ -85,12 +106,14 @@ func (h *Handler) ProduceVerdict(verdict *structs.Verdict, ackStatus *bool) {
 	if err != nil {
 		log.Println("Error generating token:", err)
 		verdict.Result = "ie"
+		*ackStatus = false
 		return
 	}
 
 	jsonData, err := json.Marshal(payload)
 	if err != nil {
 		log.Println("Error marshaling payload:", err)
+		*ackStatus = false
 		return
 	}
 
@@ -117,6 +140,7 @@ func (h *Handler) ProduceVerdict(verdict *structs.Verdict, ackStatus *bool) {
 	bodyResp, err := io.ReadAll(resp.Body)
 	if err != nil {
 		log.Printf("Error reading response body: %v", err)
+		*ackStatus = false
 		return
 	}
 
