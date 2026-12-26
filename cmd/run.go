@@ -30,6 +30,9 @@ func run(ctx context.Context, boxId int, runReq *structs.Submission, handler *ha
 
 	verdict, err := runner.Compile(ctx, boxId, runReq)
 	if err != nil {
+		if verdict.Result == "ie" {
+			return "ie"
+		}
 		return "ce"
 	}
 

@@ -2,7 +2,6 @@ package languages
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -26,18 +25,7 @@ func (p *Python) Compile(ctx context.Context, boxId int, submission *structs.Sub
 		return structs.Verdict{}, err
 	}
 
-	output, err := exec.CommandContext(ctx, "/usr/bin/python3", "-m", "py_compile", pyFilePath).CombinedOutput()
-	if err != nil {
-		log.Printf("Python syntax error: %v, output: %s", err, string(output))
-		return structs.Verdict{
-			Submission: submission,
-			Result:     "ce",
-			MaxTime:    nil,
-			MaxRSS:     nil,
-		}, errors.New("compilation error")
-	}
-
-	return structs.Verdict{}, nil
+	return compileInBox(ctx, boxId, submission, "/usr/bin/python3", "-m", "py_compile", "main.py")
 }
 
 func (p *Python) Run(ctx context.Context, boxId int, submission *structs.Submission, handler *handlers.Handler) structs.Verdict {

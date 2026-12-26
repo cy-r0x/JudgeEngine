@@ -142,7 +142,9 @@ func (mngr *Scheduler) processWork(ctx context.Context, w structs.Worker, submis
 	verdict, err = runner.Compile(ctx, w.Id, submission)
 	if err != nil {
 		log.Printf("Compilation error for submission %d: %v", getSubmissionID(submission), err)
-		verdict.Result = "ce"
+		if verdict.Result != "ie" {
+			verdict.Result = "ce"
+		}
 		return
 	}
 

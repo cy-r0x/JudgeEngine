@@ -48,18 +48,7 @@ func (p *NodeJS) Compile(ctx context.Context, boxId int, submission *structs.Sub
 		return structs.Verdict{}, err
 	}
 
-	output, err := exec.CommandContext(ctx, nodeBinary, "--check", jsFilePath).CombinedOutput()
-	if err != nil {
-		log.Printf("Node.js syntax error: %v, output: %s", err, string(output))
-		return structs.Verdict{
-			Submission: submission,
-			Result:     "ce",
-			MaxTime:    nil,
-			MaxRSS:     nil,
-		}, errors.New("compilation error")
-	}
-
-	return structs.Verdict{}, nil
+	return compileInBox(ctx, boxId, submission, nodeBinary, "--check", "main.js")
 }
 
 func (p *NodeJS) Run(ctx context.Context, boxId int, submission *structs.Submission, handler *handlers.Handler) structs.Verdict {
