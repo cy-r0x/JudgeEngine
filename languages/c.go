@@ -71,10 +71,23 @@ func (p *C) Run(ctx context.Context, boxId int, submission *structs.Submission, 
 	var maxRSS float32
 	finalResult := "ac"
 
+	// Files the judge relies on stay outside the box, where the submission cannot read or replace them
+	judgePath, err := os.MkdirTemp("", "judge-")
+	if err != nil {
+		log.Printf("Error creating judge directory: %v", err)
+		return structs.Verdict{
+			Submission: submission,
+			Result:     "ie",
+			MaxTime:    nil,
+			MaxRSS:     nil,
+		}
+	}
+	defer os.RemoveAll(judgePath)
+
 	inputPath := filepath.Join(boxPath, "in.txt")
-	expectedOutputPath := filepath.Join(boxPath, "expOut.txt")
+	expectedOutputPath := filepath.Join(judgePath, "expOut.txt")
 	outputPath := filepath.Join(boxPath, "out.txt")
-	metaPath := filepath.Join(boxPath, "meta.txt")
+	metaPath := filepath.Join(judgePath, "meta.txt")
 
 	for _, test := range submission.Testcases {
 		input := test.Input
@@ -117,9 +130,9 @@ func (p *C) Run(ctx context.Context, boxId int, submission *structs.Submission, 
 		_ = isolateCmd.Run()
 		switch submission.CheckerType {
 		case "float":
-			handler.CompareFloat(boxPath, &maxTime, &maxRSS, &finalResult, submission.CheckerStrictSpace, submission.CheckerPrecision)
+			handler.CompareFloat(boxPath, judgePath, &maxTime, &maxRSS, &finalResult, submission.CheckerStrictSpace, submission.CheckerPrecision)
 		default:
-			handler.Compare(boxPath, &maxTime, &maxRSS, &finalResult, submission.CheckerStrictSpace)
+			handler.Compare(boxPath, judgePath, &maxTime, &maxRSS, &finalResult, submission.CheckerStrictSpace)
 		}
 
 		if finalResult != "ac" {

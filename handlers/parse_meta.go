@@ -8,10 +8,10 @@ import (
 	"strings"
 )
 
-func (h *Handler) parseMeta(boxPath string, maxTime *float32, maxRSS *float32, finalResult *string) (outputPath, expectedOutputPath string, shouldReturn bool) {
-	metaPath := filepath.Join(boxPath, "meta.txt")
+func (h *Handler) parseMeta(boxPath string, judgePath string, maxTime *float32, maxRSS *float32, finalResult *string) (outputPath, expectedOutputPath string, shouldReturn bool) {
+	metaPath := filepath.Join(judgePath, "meta.txt")
 	outputPath = filepath.Join(boxPath, "out.txt")
-	expectedOutputPath = filepath.Join(boxPath, "expOut.txt")
+	expectedOutputPath = filepath.Join(judgePath, "expOut.txt")
 
 	metaContent, err := os.ReadFile(metaPath)
 	if err != nil {
@@ -126,8 +126,9 @@ func (h *Handler) parseMeta(boxPath string, maxTime *float32, maxRSS *float32, f
 	}
 
 	// All checks passed - program executed successfully, proceed to output comparison
-	if _, err := os.Stat(outputPath); os.IsNotExist(err) {
-		log.Printf("Output file does not exist: %s", outputPath)
+	// Lstat does not follow links, so out.txt cannot be swapped for a link to another file
+	if info, err := os.Lstat(outputPath); err != nil || !info.Mode().IsRegular() {
+		log.Printf("Output file is missing or not a regular file: %s", outputPath)
 		*finalResult = "ie"
 		return "", "", true
 	}

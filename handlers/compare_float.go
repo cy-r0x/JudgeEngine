@@ -9,8 +9,8 @@ import (
 	"strings"
 )
 
-func (h *Handler) CompareFloat(boxPath string, maxTime *float32, maxRSS *float32, finalResult *string, strictSpace bool, precision *string) {
-	outputPath, expectedOutputPath, shouldReturn := h.parseMeta(boxPath, maxTime, maxRSS, finalResult)
+func (h *Handler) CompareFloat(boxPath string, judgePath string, maxTime *float32, maxRSS *float32, finalResult *string, strictSpace bool, precision *string) {
+	outputPath, expectedOutputPath, shouldReturn := h.parseMeta(boxPath, judgePath, maxTime, maxRSS, finalResult)
 	if shouldReturn {
 		return
 	}

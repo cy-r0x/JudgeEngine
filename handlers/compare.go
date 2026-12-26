@@ -4,8 +4,8 @@ import (
 	"os/exec"
 )
 
-func (h *Handler) Compare(boxPath string, maxTime *float32, maxRSS *float32, finalResult *string, strictSpace bool) {
-	outputPath, expectedOutputPath, shouldReturn := h.parseMeta(boxPath, maxTime, maxRSS, finalResult)
+func (h *Handler) Compare(boxPath string, judgePath string, maxTime *float32, maxRSS *float32, finalResult *string, strictSpace bool) {
+	outputPath, expectedOutputPath, shouldReturn := h.parseMeta(boxPath, judgePath, maxTime, maxRSS, finalResult)
 	if shouldReturn {
 		return
 	}
