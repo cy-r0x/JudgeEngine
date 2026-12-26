@@ -3,6 +3,7 @@ package languages
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"testing"
 
@@ -11,6 +12,22 @@ import (
 )
 
 const testBoxId = 900
+
+// The runners need the testlib checkers, so build them into a temporary folder first.
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "checkers-")
+	if err != nil {
+		panic(err)
+	}
+	if out, err := exec.Command("make", "-j", "4", "-C", "../checker_source", "TARGET_DIR="+dir).CombinedOutput(); err != nil {
+		panic(fmt.Sprintf("building the checkers: %v: %s", err, out))
+	}
+	os.Setenv("CHECKER_DIR", dir)
+
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
+}
 
 type runner interface {
 	Compile(ctx context.Context, boxId int, submission *structs.Submission) (structs.Verdict, error)
@@ -116,7 +133,7 @@ process.exit(1)`,
 	precision := "0.01"
 	tests := []struct {
 		source   string
-		checker  string
+		checker  string   // "strict" stands for the string checker with strict spaces
 		expected []string // expected outputs for the inputs 5 and 10
 		want     string
 	}{
@@ -130,15 +147,24 @@ process.exit(1)`,
 		{"link", "", []string{"1.25\n", "2.50\n"}, "ie"},
 		{"link", "float", []string{"1.25\n", "2.50\n"}, "ie"},
 		{"meta", "", []string{"1.25\n", "2.50\n"}, "re"},
+		{"correct", "strict", []string{"1.25\n", "2.50\n"}, "ac"},
+		{"correct", "strict", []string{"1.25\n", " 2.50\n"}, "pe"},
+		{"correct", "strict", []string{"1.25\n", "2.51\n"}, "wa"},
+		{"correct", "int", []string{"1.25\n", "2\n"}, "pe"},
+		{"correct", "unordered", []string{"1.25\n", "2.50\n"}, "ac"},
+		{"answer", "strict", []string{"1.25\n", "2.50\n"}, "wa"},
+		{"answer", "int", []string{"1\n", "2\n"}, "wa"},
+		{"answer", "unordered", []string{"1.25\n", "2.50\n"}, "wa"},
 	}
 
 	for _, lang := range languages {
 		for i, tt := range tests {
 			t.Run(fmt.Sprintf("%s/%d_%s%s", lang.name, i+1, tt.source, tt.checker), func(t *testing.T) {
 				got := judge(t, lang.runner, lang.tool, &structs.Submission{
-					SourceCode:       lang.sources[tt.source],
-					CheckerType:      tt.checker,
-					CheckerPrecision: &precision,
+					SourceCode:         lang.sources[tt.source],
+					CheckerType:        tt.checker,
+					CheckerStrictSpace: tt.checker == "strict",
+					CheckerPrecision:   &precision,
 					Testcases: []structs.Testcase{
 						{Input: "5\n", ExpectedOutput: tt.expected[0]},
 						{Input: "10\n", ExpectedOutput: tt.expected[1]},

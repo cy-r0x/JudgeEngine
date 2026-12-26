@@ -20,6 +20,19 @@ func getCheckerPath(name string) string {
 	return filepath.Join(exePath, name)
 }
 
+// MissingCheckers returns the paths of the checker binaries that have not been built.
+// Without them every submission would end as an internal error.
+func MissingCheckers() []string {
+	var missing []string
+	for _, name := range []string{"default_checker", "strict_checker", "int_checker", "float_checker", "unordered_checker"} {
+		path := getCheckerPath(name)
+		if _, err := os.Stat(path); err != nil {
+			missing = append(missing, path)
+		}
+	}
+	return missing
+}
+
 // Compare runs the old diff-based comparison (kept as fallback).
 func (h *Handler) Compare(boxPath string, judgePath string, maxTime *float32, maxRSS *float32, finalResult *string, strictSpace bool) {
 	outputPath, expectedOutputPath, shouldReturn := h.parseMeta(boxPath, judgePath, maxTime, maxRSS, finalResult)
@@ -107,7 +120,7 @@ func (h *Handler) CompareFloatWithTestlib(boxPath string, judgePath string, maxT
 		return
 	}
 
-	eps := "1e-9"
+	eps := "1e-6"
 	if precision != nil && *precision != "" {
 		eps = *precision
 	}

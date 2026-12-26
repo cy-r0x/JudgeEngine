@@ -10,19 +10,22 @@ CHECKERS = default_checker int_checker float_checker unordered_checker strict_ch
 
 all: $(CHECKERS)
 
-default_checker: default_checker.cpp testlib.h
+$(TARGET_DIR):
+	mkdir -p $@
+
+default_checker: default_checker.cpp testlib.h | $(TARGET_DIR)
 	$(CXX) $(CXXFLAGS) $< -o $(TARGET_DIR)/$@
 
-int_checker: int_checker.cpp testlib.h
+int_checker: int_checker.cpp testlib.h | $(TARGET_DIR)
 	$(CXX) $(CXXFLAGS) $< -o $(TARGET_DIR)/$@
 
-float_checker: float_checker.cpp testlib.h
+float_checker: float_checker.cpp testlib.h | $(TARGET_DIR)
 	$(CXX) $(CXXFLAGS) $< -o $(TARGET_DIR)/$@
 
-unordered_checker: unordered_checker.cpp testlib.h
+unordered_checker: unordered_checker.cpp testlib.h | $(TARGET_DIR)
 	$(CXX) $(CXXFLAGS) $< -o $(TARGET_DIR)/$@
 
-strict_checker: strict_checker.cpp testlib.h
+strict_checker: strict_checker.cpp testlib.h | $(TARGET_DIR)
 	$(CXX) $(CXXFLAGS) $< -o $(TARGET_DIR)/$@
 
 clean:

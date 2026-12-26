@@ -19,6 +19,10 @@ import (
 func main() {
 	config := config.GetConfig()
 
+	if missing := handlers.MissingCheckers(); len(missing) > 0 {
+		log.Fatalf("Checkers not built: %v. Run `make -C checker_source` or set CHECKER_DIR", missing)
+	}
+
 	notifierCtx, notifierCancel := context.WithCancel(context.Background())
 	defer notifierCancel()
 

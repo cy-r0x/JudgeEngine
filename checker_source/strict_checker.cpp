@@ -20,6 +20,8 @@ int main(int argc, char* argv[]) {
 
     // Exact byte-for-byte match
     if (ja == pa) {
+        // testlib turns _ok into a presentation error while output is left unread
+        while (!ouf.seekEof()) ouf.readToken();
         quitf(_ok, "exact match");
     }
 
