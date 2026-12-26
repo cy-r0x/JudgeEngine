@@ -29,26 +29,18 @@ func (p *CPP) Compile(ctx context.Context, boxId int, submission *structs.Submis
 
 	outputBinary := filepath.Join(boxPath, "main")
 
-	output, err := exec.CommandContext(ctx,
+	if verdict, err := compileInBox(ctx, boxId, submission,
 		"g++",
 		"--std=gnu++23",
 		"-O2",
 		"-pipe",
 		"-s",
 		"-w",
-		cppFilePath,
-		"-o", outputBinary,
+		"main.cpp",
+		"-o", "main",
 		"-lm",
-	).CombinedOutput()
-
-	if err != nil {
-		log.Printf("Compilation error: %v, output: %s", err, string(output))
-		return structs.Verdict{
-			Submission: submission,
-			Result:     "ce",
-			MaxTime:    nil,
-			MaxRSS:     nil,
-		}, errors.New("compilation error")
+	); err != nil {
+		return verdict, err
 	}
 
 	if _, err := os.Stat(outputBinary); os.IsNotExist(err) {

@@ -53,8 +53,8 @@ func judge(t *testing.T, r runner, tool string, submission *structs.Submission) 
 
 	submission.TimeLimit = 5
 	submission.MemoryLimit = 512
-	if _, err := r.Compile(context.Background(), testBoxId, submission); err != nil {
-		t.Fatalf("compile: %v", err)
+	if verdict, err := r.Compile(context.Background(), testBoxId, submission); err != nil {
+		return verdict.Result
 	}
 	return r.Run(context.Background(), testBoxId, submission, &handlers.Handler{}).Result
 }
@@ -175,5 +175,70 @@ process.exit(1)`,
 				}
 			})
 		}
+	}
+}
+
+// A submission must not be able to build a file of the host into its program.
+// Every program prints the file it took in, and that is the expected output, so "ac" means the secret leaked.
+func TestCompileHidesHostFiles(t *testing.T) {
+	const secret = "ENGINE_KEY=fake-key-for-this-test"
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dir+"/.env", []byte(secret+"\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	// The engine keeps its .env in the folder it is started from
+	t.Chdir(dir)
+
+	embed := `#include <stdio.h>
+__asm__(".data\nkey: .incbin \"%s\"\n.byte 0\n.text");
+extern char key[] __asm__("key");
+int main(){printf("%%s",key);}`
+
+	for _, lang := range []struct {
+		name   string
+		tool   string
+		runner runner
+	}{{"c", "gcc", &C{}}, {"cpp", "g++", &CPP{}}} {
+		for _, path := range []string{".env", dir + "/.env", "/proc/self/cwd/.env"} {
+			t.Run(lang.name+"/"+path, func(t *testing.T) {
+				got := judge(t, lang.runner, lang.tool, &structs.Submission{
+					SourceCode: fmt.Sprintf(embed, path),
+					Testcases:  []structs.Testcase{{ExpectedOutput: secret}},
+				})
+				if got != "ce" {
+					t.Errorf("got %q, want %q", got, "ce")
+				}
+			})
+		}
+	}
+}
+
+func TestCompileErrors(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		tool   string
+		runner runner
+		source string
+	}{
+		{"c", "gcc", &C{}, "int main(){return x;}"},
+		{"cpp", "g++", &CPP{}, "int main(){return x;}"},
+		{"python", "python3", &Python{}, "print("},
+		{"nodejs", "node", &NodeJS{}, "console.log("},
+		// Would take far more time and memory than a compiler may use
+		{"endless", "g++", &CPP{}, "template<int N,int K> struct A{static const int v=A<N-1,2*K>::v+A<N-1,2*K+1>::v;};" +
+			"template<int K> struct A<0,K>{static const int v=1;};int main(){return A<30,0>::v;}"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := judge(t, tt.runner, tt.tool, &structs.Submission{
+				SourceCode: tt.source,
+				Testcases:  []structs.Testcase{{}},
+			})
+			if got != "ce" {
+				t.Errorf("got %q, want %q", got, "ce")
+			}
+		})
 	}
 }

@@ -117,7 +117,7 @@ go run .
 
 3. **Execution Flow**
    - `GetRunner(language)` returns the language-specific `Runner`.
-   - `Compile(ctx, boxId, submission)` writes source to `/var/local/lib/isolate/{boxId}/box/` and compiles.
+   - `Compile(ctx, boxId, submission)` writes source to `/var/local/lib/isolate/{boxId}/box/` and compiles it inside the sandbox (`compileInBox`), so source code cannot read host files such as `.env`.
    - `Run(ctx, boxId, submission, handler)` iterates testcases, writes `in.txt`/`expOut.txt`, invokes `isolate --run`, then calls the appropriate comparator.
    - After execution the sandbox is `--cleanup` + `--init` before the worker is returned to the pool.
 
