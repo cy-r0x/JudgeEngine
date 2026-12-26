@@ -64,6 +64,8 @@ func mapVerdict(result string) string {
 		return "ACCEPTED"
 	case "wa", "WRONG_ANSWER":
 		return "WRONG_ANSWER"
+	case "pe", "PRESENTATION_ERROR":
+		return "PRESENTATION_ERROR"
 	case "ce", "COMPILATION_ERROR":
 		return "COMPILATION_ERROR"
 	case "tle", "TIME_LIMIT_EXCEEDED":
