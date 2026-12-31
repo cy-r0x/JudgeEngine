@@ -2,11 +2,15 @@ package cmd
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"log"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -47,6 +51,14 @@ func listenPort(port string) string {
 	return port
 }
 
+// signNode signs a node registration the way the server's AuthEngineNode checks it.
+func signNode(body []byte, timestamp, secret string) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte("register_node\n" + timestamp + "\n"))
+	mac.Write(body)
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
 func (s *Server) RegisterNode() string {
 	endpoint := strings.TrimSuffix(s.config.ServerEndpoint, "/")
 	url := endpoint + "/register_node"
@@ -63,7 +75,16 @@ func (s *Server) RegisterNode() string {
 	}
 
 	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Post(url, "application/json", bytes.NewBuffer(data))
+	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(data))
+	if err != nil {
+		return ""
+	}
+	timestamp := strconv.FormatInt(time.Now().Unix(), 10)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Engine-Timestamp", timestamp)
+	req.Header.Set("Authorization", "Bearer "+signNode(data, timestamp, s.config.EngineKey))
+
+	resp, err := client.Do(req)
 	if err != nil {
 		log.Printf("Failed to register node: %v", err)
 		return ""
